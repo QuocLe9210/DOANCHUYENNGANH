@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # Inngest Dev Server
+  inngest:
+    image: inngest/inngest:latest
+    container_name: inngest-dev-server
+    command: ["inngest", "dev", "--port", "8288", "--no-poll"]
+    ports:
+      - "8288:8288"
+    environment:
+      - INNGEST_DEV_MODE=1
+      - INNGEST_LOG_LEVEL=debug
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Next.js App
+  nextjs-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # ✅ FIXED: Truyền secrets từ .env.local vào build
+      args:
+        - DATABASE_URL=${DATABASE_URL:-${NEXT_PUBLIC_DATABASE_CONNECTION}}
+        - NEXT_PUBLIC_DATABASE_CONNECTION=${NEXT_PUBLIC_DATABASE_CONNECTION}
+        - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+        - CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
+        - GEMINI_API_KEY=${GEMINI_API_KEY}
+        - NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+        - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+        - STRIPE_PRICE_ID_MONTHLY=${STRIPE_PRICE_ID_MONTHLY}
+        - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+        - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+    container_name: learn-english-3d
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.local
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      # ✅ Inngest configuration for Docker
+      - INNGEST_BASE_URL=http://inngest:8288
+      - INNGEST_EVENT_KEY=${INNGEST_EVENT_KEY}
+      - INNGEST_SIGNING_KEY=${INNGEST_SIGNING_KEY}
+    depends_on:
+      - inngest
+    networks:
+      - app-network
+    restart: unless-stopped
+
+networks:
+  app-network:
+    driver: bridge
